@@ -3,9 +3,13 @@ const bodyParser = require('body-parser');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const moment = require('moment');
+const axios = require('axios');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+const FEISHU_WEBHOOK = process.env.FEISHU_WEBHOOK || 'https://open.feishu.cn/open-apis/bot/v2/hook/26c84e29-d055-4c6b-af59-2959dbc0455f';
+const ENABLE_FEISHU_NOTIFY = process.env.ENABLE_FEISHU_NOTIFY !== 'false';
 
 app.use(bodyParser.json());
 app.use(express.static('public'));
@@ -28,6 +32,73 @@ db.run(`
   }
 });
 
+async function sendFeishuNotification(callbackData) {
+  if (!ENABLE_FEISHU_NOTIFY) {
+    return;
+  }
+  
+  try {
+    const messages = Array.isArray(callbackData) ? callbackData : [callbackData];
+    let notificationText = '📱 短信状态回调通知\n\n';
+    
+    messages.forEach((item, index) => {
+      const status = item.report_status || item.status || 'UNKNOWN';
+      const isSuccess = status === 'SUCCESS';
+      const statusEmoji = isSuccess ? '✅' : '❌';
+      const mobile = item.mobile || item.phoneNumber || '未知';
+      const maskedMobile = mobile.length > 7 ? 
+        mobile.substring(0, 3) + '****' + mobile.substring(7) : mobile;
+      
+      if (messages.length > 1) {
+        notificationText += `【消息 ${index + 1}】\n`;
+      }
+      
+      notificationText += `手机号: ${maskedMobile}\n`;
+      notificationText += `状态: ${statusEmoji} ${isSuccess ? '成功' : '失败'}\n`;
+      
+      if (item.user_receive_time || item.receiveTime) {
+        notificationText += `时间: ${item.user_receive_time || item.receiveTime}\n`;
+      }
+      
+      if (item.errmsg) {
+        notificationText += `错误码: ${item.errmsg}\n`;
+      }
+      
+      if (item.description) {
+        notificationText += `描述: ${item.description}\n`;
+      }
+      
+      if (item.sid) {
+        notificationText += `消息ID: ${item.sid}\n`;
+      }
+      
+      notificationText += '\n';
+    });
+    
+    notificationText += `接收时间: ${moment().format('YYYY-MM-DD HH:mm:ss')}`;
+    
+    const response = await axios.post(FEISHU_WEBHOOK, {
+      msg_type: 'text',
+      content: {
+        text: notificationText
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      timeout: 5000
+    });
+    
+    if (response.data && response.data.code === 0) {
+      console.log('飞书通知发送成功');
+    } else {
+      console.error('飞书通知发送失败:', response.data);
+    }
+  } catch (error) {
+    console.error('发送飞书通知时出错:', error.message);
+  }
+}
+
 app.post('/sms/callback', (req, res) => {
   const clientIp = req.ip || req.connection.remoteAddress;
   const headers = JSON.stringify(req.headers);
@@ -43,6 +114,10 @@ app.post('/sms/callback', (req, res) => {
       } else {
         console.log(`收到短信回调，ID: ${this.lastID}`);
         console.log('回调内容:', req.body);
+        
+        sendFeishuNotification(req.body).catch(error => {
+          console.error('异步发送飞书通知失败:', error);
+        });
         
         res.json({ result: 0, errmsg: 'OK' });
       }
@@ -136,4 +211,8 @@ app.listen(PORT, () => {
   console.log(`服务器运行在 http://localhost:${PORT}`);
   console.log(`短信回调接收地址: http://localhost:${PORT}/sms/callback`);
   console.log(`查看回调记录: http://localhost:${PORT}`);
+  console.log(`飞书通知: ${ENABLE_FEISHU_NOTIFY ? '已启用' : '已禁用'}`);
+  if (ENABLE_FEISHU_NOTIFY) {
+    console.log(`飞书 Webhook: ${FEISHU_WEBHOOK.substring(0, 50)}...`);
+  }
 });

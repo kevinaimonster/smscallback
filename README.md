@@ -10,6 +10,7 @@
 - 支持分页查看
 - 支持删除单条记录或清空所有记录
 - 自动刷新（每30秒）
+- 飞书机器人实时通知（可选）
 
 ## 安装
 
@@ -40,7 +41,13 @@ npm run dev
    - 访问 `http://localhost:3000` 查看所有回调记录
    - 页面会显示回调的详细信息，包括手机号、发送状态、错误信息等
 
-3. **API 端点**
+3. **配置飞书通知（可选）**
+   - 在飞书群聊中添加自定义机器人
+   - 获取 Webhook 地址
+   - 配置环境变量 `FEISHU_WEBHOOK`
+   - 收到回调时会自动发送通知到飞书群
+
+4. **API 端点**
    - `POST /sms/callback` - 接收腾讯云短信回调
    - `GET /api/callbacks` - 获取回调记录列表（支持分页）
    - `DELETE /api/callbacks/:id` - 删除指定记录
@@ -52,7 +59,11 @@ npm run dev
 
 ## 环境变量
 
+创建 `.env` 文件（可参考 `.env.example`）：
+
 - `PORT` - 服务器端口（默认: 3000）
+- `FEISHU_WEBHOOK` - 飞书机器人 Webhook 地址
+- `ENABLE_FEISHU_NOTIFY` - 是否启用飞书通知（默认: true，设置为 false 禁用）
 
 ## 注意事项
 
