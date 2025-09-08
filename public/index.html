@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短信回调记录</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .info-bar {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .info-label {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        
+        .info-value {
+            color: #333;
+            font-size: 16px;
+            font-weight: 500;
+        }
+        
+        .callback-url {
+            background: #f5f5f5;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: monospace;
+            user-select: all;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5569d4;
+        }
+        
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #e53e3e;
+        }
+        
+        .content {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .table-container {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th {
+            background: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .json-content {
+            background: #f5f5f5;
+            padding: 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 150px;
+            overflow-y: auto;
+            word-break: break-all;
+        }
+        
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+        
+        .page-info {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .badge-success {
+            background: #48bb78;
+            color: white;
+        }
+        
+        .badge-fail {
+            background: #f56565;
+            color: white;
+        }
+        
+        .btn-delete {
+            background: transparent;
+            border: 1px solid #e53e3e;
+            color: #e53e3e;
+            padding: 4px 12px;
+            font-size: 12px;
+        }
+        
+        .btn-delete:hover {
+            background: #e53e3e;
+            color: white;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>腾讯云短信回调接收器</h1>
+            <div class="info-bar">
+                <div class="info-item">
+                    <span class="info-label">回调接收地址</span>
+                    <span class="info-value callback-url" id="callbackUrl"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">总记录数</span>
+                    <span class="info-value" id="totalCount">0</span>
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" onclick="refreshData()">刷新数据</button>
+                <button class="btn btn-danger" onclick="clearAllData()">清空所有记录</button>
+            </div>
+        </div>
+        
+        <div class="content">
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 20px;">加载中...</p>
+            </div>
+            
+            <div id="tableContent">
+                <div class="table-container">
+                    <table id="callbackTable">
+                        <thead>
+                            <tr>
+                                <th width="60">ID</th>
+                                <th width="160">接收时间</th>
+                                <th width="120">来源IP</th>
+                                <th>回调内容</th>
+                                <th width="100">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="pagination" id="pagination">
+                </div>
+            </div>
+            
+            <div class="empty-state" id="emptyState" style="display: none;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                </svg>
+                <h3>暂无回调记录</h3>
+                <p>等待接收短信状态回调...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentPage = 1;
+        const pageSize = 20;
+        
+        document.getElementById('callbackUrl').textContent = `${window.location.origin}/sms/callback`;
+        
+        function formatDateTime(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+        
+        function formatJson(obj) {
+            try {
+                return JSON.stringify(obj, null, 2);
+            } catch (e) {
+                return String(obj);
+            }
+        }
+        
+        function parseCallbackBody(body) {
+            if (!body) return { html: '无数据', status: '' };
+            
+            let status = '';
+            let messages = [];
+            
+            if (Array.isArray(body)) {
+                body.forEach(item => {
+                    if (item.report_status === 'SUCCESS') {
+                        status = 'success';
+                    } else {
+                        status = 'fail';
+                    }
+                    messages.push({
+                        mobile: item.mobile || item.phoneNumber,
+                        status: item.report_status || item.status,
+                        errmsg: item.errmsg || item.description || '',
+                        user_receive_time: item.user_receive_time || item.receiveTime
+                    });
+                });
+            } else if (typeof body === 'object') {
+                if (body.report_status === 'SUCCESS' || body.status === 'SUCCESS') {
+                    status = 'success';
+                } else {
+                    status = 'fail';
+                }
+                messages.push({
+                    mobile: body.mobile || body.phoneNumber,
+                    status: body.report_status || body.status,
+                    errmsg: body.errmsg || body.description || '',
+                    user_receive_time: body.user_receive_time || body.receiveTime
+                });
+            }
+            
+            let html = '<div style="font-size: 13px;">';
+            messages.forEach(msg => {
+                html += `
+                    <div style="margin-bottom: 10px;">
+                        <div><strong>手机号:</strong> ${msg.mobile || '未知'}</div>
+                        <div><strong>状态:</strong> <span class="badge ${msg.status === 'SUCCESS' ? 'badge-success' : 'badge-fail'}">${msg.status || '未知'}</span></div>
+                        ${msg.errmsg ? `<div><strong>错误信息:</strong> ${msg.errmsg}</div>` : ''}
+                        ${msg.user_receive_time ? `<div><strong>用户接收时间:</strong> ${msg.user_receive_time}</div>` : ''}
+                    </div>
+                `;
+            });
+            html += '</div>';
+            html += `<details style="margin-top: 10px;"><summary style="cursor: pointer; color: #667eea;">查看原始数据</summary><pre class="json-content">${formatJson(body)}</pre></details>`;
+            
+            return { html, status };
+        }
+        
+        async function loadData(page = 1) {
+            currentPage = page;
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('tableContent').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+            
+            try {
+                const response = await fetch(`/api/callbacks?page=${page}&limit=${pageSize}`);
+                const data = await response.json();
+                
+                document.getElementById('totalCount').textContent = data.pagination.total;
+                
+                if (data.data.length === 0 && page === 1) {
+                    document.getElementById('emptyState').style.display = 'block';
+                } else {
+                    document.getElementById('tableContent').style.display = 'block';
+                    renderTable(data.data);
+                    renderPagination(data.pagination);
+                }
+            } catch (error) {
+                console.error('加载数据失败:', error);
+                alert('加载数据失败，请稍后重试');
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+            }
+        }
+        
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            
+            data.forEach(row => {
+                const tr = document.createElement('tr');
+                const { html, status } = parseCallbackBody(row.request_body);
+                
+                tr.innerHTML = `
+                    <td>${row.id}</td>
+                    <td>${formatDateTime(row.received_at)}</td>
+                    <td>${row.ip_address}</td>
+                    <td>${html}</td>
+                    <td>
+                        <button class="btn btn-delete" onclick="deleteRecord(${row.id})">删除</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        
+        function renderPagination(pagination) {
+            const paginationEl = document.getElementById('pagination');
+            paginationEl.innerHTML = '';
+            
+            if (pagination.totalPages <= 1) return;
+            
+            if (currentPage > 1) {
+                paginationEl.innerHTML += `<button class="btn btn-primary" onclick="loadData(${currentPage - 1})">上一页</button>`;
+            }
+            
+            paginationEl.innerHTML += `<span class="page-info">第 ${currentPage} / ${pagination.totalPages} 页</span>`;
+            
+            if (currentPage < pagination.totalPages) {
+                paginationEl.innerHTML += `<button class="btn btn-primary" onclick="loadData(${currentPage + 1})">下一页</button>`;
+            }
+        }
+        
+        async function deleteRecord(id) {
+            if (!confirm('确定要删除这条记录吗？')) return;
+            
+            try {
+                const response = await fetch(`/api/callbacks/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    loadData(currentPage);
+                } else {
+                    alert('删除失败');
+                }
+            } catch (error) {
+                console.error('删除失败:', error);
+                alert('删除失败，请稍后重试');
+            }
+        }
+        
+        async function clearAllData() {
+            if (!confirm('确定要清空所有记录吗？此操作不可恢复！')) return;
+            
+            try {
+                const response = await fetch('/api/callbacks', {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    loadData(1);
+                } else {
+                    alert('清空失败');
+                }
+            } catch (error) {
+                console.error('清空失败:', error);
+                alert('清空失败，请稍后重试');
+            }
+        }
+        
+        function refreshData() {
+            loadData(currentPage);
+        }
+        
+        loadData();
+        
+        setInterval(() => {
+            loadData(currentPage);
+        }, 30000);
+    </script>
+</body>
+</html>
